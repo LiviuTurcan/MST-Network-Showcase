@@ -65,7 +65,7 @@ Instead of straight-line distances, the app fetches real driving routes from OSR
 
 ```bash
 # Clone the repository
-git clone https://github.com/LiviuTurcan/MST-Network-Showcase)
+git clone https://github.com/LiviuTurcan/MST-Network-Showcase
 cd mst-visualizer
 
 # Install dependencies
