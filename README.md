@@ -65,7 +65,7 @@ Instead of straight-line distances, the app fetches real driving routes from OSR
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/mst-visualizer.git
+git clone https://github.com/LiviuTurcan/MST-Network-Showcase)
 cd mst-visualizer
 
 # Install dependencies
@@ -141,23 +141,8 @@ Where E = number of edges, α = inverse Ackermann function
 
 ## Screenshots
 
-*Add your screenshots here*
+<img width="1919" height="914" alt="screen1" src="https://github.com/user-attachments/assets/e5d9cccf-6ca8-4528-a5da-55e6a40130bc" />
+
+<img width="1907" height="902" alt="Screenshot 2026-03-31 115855" src="https://github.com/user-attachments/assets/a80cddce-4696-4890-a6a9-fc4a8f36f7d2" />
 
 ```
-![Demo Screenshot](screenshots/demo.png)
-```
-
-## Acknowledgments
-
-- [Leaflet.js](https://leafletjs.com/) - Interactive map library
-- [OpenStreetMap](https://www.openstreetmap.org/) - Map tiles and data
-- [OSRM](http://project-osrm.org/) - Open Source Routing Machine for road routes
-- [Moldtelecom](https://www.moldtelecom.md/) - Inspiration for the ISP theme
-
-## License
-
-MIT License - feel free to use this project for educational purposes.
-
----
-
-Made with ❤️ in Chișinău, Moldova
