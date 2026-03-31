@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MST Visualizer - ISP Network Planning</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 320px;
+      min-width: 320px;
+      background: #1a1a2e;
+      color: #ffffff;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .sidebar h1 {
+      font-size: 1.5rem;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidebar .subtitle {
+      color: #9ca3af;
+      font-size: 0.875rem;
+      margin-bottom: 16px;
+    }
+
+    .section {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .section h3 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9ca3af;
+      margin-bottom: 12px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: #22c55e;
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #16a34a;
+    }
+
+    .btn-secondary {
+      background: #4b5563;
+      color: white;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #6b7280;
+    }
+
+    .speed-control {
+      margin-top: 8px;
+    }
+
+    .speed-control label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 0.875rem;
+    }
+
+    .speed-slider {
+      width: 100%;
+      height: 6px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: #374151;
+      border-radius: 3px;
+      outline: none;
+    }
+
+    .speed-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #22c55e;
+      cursor: pointer;
+    }
+
+    .speed-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #22c55e;
+      cursor: pointer;
+      border: none;
+    }
+
+    .speed-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-top: 6px;
+    }
+
+    .results {
+      display: none;
+    }
+
+    .results.visible {
+      display: block;
+    }
+
+    .result-item {
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.9rem;
+    }
+
+    .result-item:last-child {
+      border-bottom: none;
+    }
+
+    .result-item .value {
+      color: #22c55e;
+      font-weight: 600;
+    }
+
+    .status {
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      text-align: center;
+      display: none;
+    }
+
+    .status.visible {
+      display: block;
+    }
+
+    .status.running {
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+      animation: pulse 1.5s infinite;
+    }
+
+    .status.fetching {
+      background: rgba(251, 191, 36, 0.2);
+      color: #fcd34d;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    .legend {
+      font-size: 0.875rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .legend-color {
+      width: 24px;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    .legend-color.green { background: #22c55e; }
+    .legend-color.red { background: #ef4444; }
+    .legend-color.cyan { background: #06b6d4; }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .legend-dot.source { background: linear-gradient(135deg, #06b6d4, #0891b2); }
+    .legend-dot.client { background: #3b82f6; }
+
+    /* Add Node Mode */
+    .btn-add {
+      background: #8b5cf6;
+      color: white;
+    }
+
+    .btn-add:hover:not(:disabled) {
+      background: #7c3aed;
+    }
+
+    .btn-add.active {
+      background: #7c3aed;
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.4);
+    }
+
+    .btn-danger {
+      background: #ef4444;
+      color: white;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #dc2626;
+    }
+
+    .add-mode-hint {
+      display: none;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      text-align: center;
+      background: rgba(139, 92, 246, 0.2);
+      color: #c4b5fd;
+      margin-top: 8px;
+    }
+
+    .add-mode-hint.visible {
+      display: block;
+    }
+
+    .drag-hint {
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      text-align: center;
+      background: rgba(6, 182, 212, 0.15);
+      color: #67e8f9;
+      margin-top: 8px;
+    }
+
+    /* Node input modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.visible {
+      display: flex;
+    }
+
+    .modal {
+      background: #1a1a2e;
+      padding: 24px;
+      border-radius: 12px;
+      width: 320px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .modal h3 {
+      color: white;
+      margin-bottom: 16px;
+      font-size: 1.1rem;
+    }
+
+    .modal input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #374151;
+      border-radius: 6px;
+      background: #0f0f1a;
+      color: white;
+      font-size: 1rem;
+      margin-bottom: 16px;
+      outline: none;
+    }
+
+    .modal input:focus {
+      border-color: #8b5cf6;
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-buttons .btn {
+      flex: 1;
+    }
+
+    /* Node list item with delete */
+    .node-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      padding: 4px 0;
+    }
+
+    .node-item .node-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .node-item .delete-btn {
+      background: none;
+      border: none;
+      color: #ef4444;
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 2px 6px;
+      opacity: 0.7;
+      transition: opacity 0.2s;
+    }
+
+    .node-item .delete-btn:hover {
+      opacity: 1;
+    }
+
+    /* Map */
+    #map {
+      flex: 1;
+      height: 100vh;
+    }
+
+    /* Custom marker styles */
+    .source-icon {
+      background: linear-gradient(135deg, #06b6d4, #0891b2);
+      border: 3px solid #0e7490;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      cursor: grab;
+    }
+
+    .source-icon:active {
+      cursor: grabbing;
+    }
+
+    .client-marker {
+      background: #3b82f6;
+      border: 2px solid #1d4ed8;
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+      cursor: grab;
+    }
+
+    .client-marker:active {
+      cursor: grabbing;
+    }
+
+    /* Tooltip styles */
+    .leaflet-tooltip {
+      background: rgba(26, 26, 46, 0.95);
+      border: none;
+      border-radius: 4px;
+      color: white;
+      font-size: 12px;
+      padding: 4px 8px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    .leaflet-tooltip-top:before,
+    .leaflet-tooltip-bottom:before,
+    .leaflet-tooltip-left:before,
+    .leaflet-tooltip-right:before {
+      border-top-color: rgba(26, 26, 46, 0.95);
+    }
+
+    .edge-label {
+      background: rgba(34, 197, 94, 0.95) !important;
+      font-weight: 600;
+      padding: 2px 6px !important;
+    }
+
+    /* Map cursor when in add mode */
+    .leaflet-container.add-mode {
+      cursor: crosshair !important;
+    }
+
+    .routing-info {
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      text-align: center;
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div>
+      <h1>ISP Network Planner</h1>
+      <p class="subtitle">Finding the minimum cable length to connect clients using real road routes via Kruskal's MST algorithm</p>
+    </div>
+
+    <div class="section">
+      <h3>Controls</h3>
+      <div class="controls">
+        <button class="btn btn-primary" id="runBtn">
+          <span>Run Kruskal's</span>
+        </button>
+        <button class="btn btn-secondary" id="resetBtn">
+          Reset
+        </button>
+        <button class="btn btn-add" id="addNodeBtn">
+          + Add Client
+        </button>
+      </div>
+      <div class="add-mode-hint" id="addModeHint">
+        Click on the map to add a new client
+      </div>
+      <div class="drag-hint">
+        Drag any marker to reposition it
+      </div>
+      <div class="routing-info">
+        Routes follow real roads via OSRM
+      </div>
+
+      <div class="speed-control">
+        <label>Animation Speed</label>
+        <input type="range" class="speed-slider" id="speedSlider" min="0" max="2" step="1" value="1">
+        <div class="speed-labels">
+          <span>Slow</span>
+          <span>Medium</span>
+          <span>Fast</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="status" id="status">
+      Running algorithm...
+    </div>
+
+    <div class="section results" id="results">
+      <h3>Results</h3>
+      <div class="result-item">
+        MST complete — <span class="value" id="edgeCount">0</span> edges
+      </div>
+      <div class="result-item">
+        Total cable length: <span class="value" id="totalLength">0.00</span> km
+      </div>
+      <div class="result-item">
+        Connected all clients to Moldtelecom
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Legend</h3>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-color green"></div>
+          <span>Accepted edge (MST)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color red"></div>
+          <span>Rejected edge (cycle)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot source"></div>
+          <span>ISP Hub (Moldtelecom)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot client"></div>
+          <span>Client location</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Nodes (<span id="nodeCount">1</span>)</h3>
+      <div id="nodeList" style="font-size: 0.8rem; color: #9ca3af;"></div>
+      <button class="btn btn-danger" id="clearClientsBtn" style="margin-top: 10px; display: none; width: 100%;">
+        Clear All Clients
+      </button>
+    </div>
+  </aside>
+
+  <div id="map"></div>
+
+  <!-- Node name input modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h3>Add New Client</h3>
+      <input type="text" id="nodeNameInput" placeholder="Enter client/building name...">
+      <div class="modal-buttons">
+        <button class="btn btn-secondary" id="cancelNodeBtn">Cancel</button>
+        <button class="btn btn-add" id="confirmNodeBtn">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Only the Moldtelecom hub as default - users add their own clients
+    const DEFAULT_NODES = [
+      { id: "moldtelecom", name: "Moldtelecom Hub", lat: 47.0248, lng: 28.8282, type: "source" },
+    ];
+
+    // All nodes (source + clients)
+    const NODES = [...DEFAULT_NODES];
+    let nodeCounter = 0;
+
+    // Route cache: key = "fromId-toId", value = { coordinates: [[lat,lng],...], distance: km }
+    const routeCache = {};
+
+    // Get route cache key (order-independent)
+    function getRouteKey(fromId, toId) {
+      return [fromId, toId].sort().join('-');
+    }
+
+    // Fetch route from OSRM (follows real roads)
+    async function fetchRoute(fromNode, toNode) {
+      const key = getRouteKey(fromNode.id, toNode.id);
+
+      // Check cache first
+      if (routeCache[key]) {
+        return routeCache[key];
+      }
+
+      try {
+        // OSRM expects lng,lat format
+        const url = `https://router.project-osrm.org/route/v1/driving/${fromNode.lng},${fromNode.lat};${toNode.lng},${toNode.lat}?overview=full&geometries=geojson`;
+
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+          const route = data.routes[0];
+          // Convert coordinates from [lng, lat] to [lat, lng] for Leaflet
+          const coordinates = route.geometry.coordinates.map(coord => [coord[1], coord[0]]);
+          const distance = route.distance / 1000; // Convert meters to km
+
+          const result = { coordinates, distance };
+          routeCache[key] = result;
+          return result;
+        }
+      } catch (error) {
+        console.warn(`Failed to fetch route for ${key}:`, error);
+      }
+
+      // Fallback to straight line if OSRM fails
+      const fallbackDistance = haversine(fromNode.lat, fromNode.lng, toNode.lat, toNode.lng);
+      const result = {
+        coordinates: [[fromNode.lat, fromNode.lng], [toNode.lat, toNode.lng]],
+        distance: fallbackDistance
+      };
+      routeCache[key] = result;
+      return result;
+    }
+
+    // Haversine formula (fallback for straight-line distance)
+    function haversine(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    // Generate edges with real road distances (async)
+    async function generateEdgesWithRoutes(nodes, onProgress) {
+      const edges = [];
+      const total = (nodes.length * (nodes.length - 1)) / 2;
+      let completed = 0;
+
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const route = await fetchRoute(nodes[i], nodes[j]);
+          edges.push({
+            from: nodes[i].id,
+            to: nodes[j].id,
+            weight: Math.round(route.distance * 100) / 100,
+            coordinates: route.coordinates
+          });
+          completed++;
+          if (onProgress) {
+            onProgress(completed, total);
+          }
+        }
+      }
+      return edges;
+    }
+
+    // Initialize map centered on Chisinau
+    const map = L.map('map').setView([47.0245, 28.8350], 15);
+
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Store markers and layers
+    const markers = {};
+    const drawnEdges = [];
+    const edgeLabels = [];
+
+    // Create ISP source icon (Moldtelecom)
+    const sourceIcon = L.divIcon({
+      className: 'source-icon',
+      html: '<span style="line-height: 34px;">📡</span>',
+      iconSize: [40, 40],
+      iconAnchor: [20, 20]
+    });
+
+    // Create client marker icon
+    const clientIcon = L.divIcon({
+      className: 'client-marker',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+
+    // Clear route cache for a node (called when node is moved)
+    function clearRouteCacheForNode(nodeId) {
+      const keysToDelete = Object.keys(routeCache).filter(key => key.includes(nodeId));
+      keysToDelete.forEach(key => delete routeCache[key]);
+    }
+
+    // Update node coordinates after drag
+    function updateNodeCoords(nodeId, lat, lng) {
+      const node = NODES.find(n => n.id === nodeId);
+      if (node) {
+        node.lat = lat;
+        node.lng = lng;
+        // Clear cached routes for this node
+        clearRouteCacheForNode(nodeId);
+        // Clear any drawn edges since positions changed
+        clearEdges();
+        resultsEl.classList.remove('visible');
+      }
+    }
+
+    // Add a marker for a node (draggable)
+    function addMarkerForNode(node) {
+      const icon = node.type === 'source' ? sourceIcon : clientIcon;
+
+      const marker = L.marker([node.lat, node.lng], {
+        icon: icon,
+        draggable: true
+      }).addTo(map);
+
+      const tooltipContent = node.type === 'source'
+        ? `<strong>📡 ${node.name}</strong>`
+        : node.name;
+
+      marker.bindTooltip(tooltipContent, {
+        permanent: true,
+        direction: 'top',
+        offset: [0, -10]
+      });
+
+      // Handle drag events
+      marker.on('dragend', function(e) {
+        const latlng = e.target.getLatLng();
+        updateNodeCoords(node.id, latlng.lat, latlng.lng);
+      });
+
+      markers[node.id] = marker;
+    }
+
+    // Add markers for default nodes
+    DEFAULT_NODES.forEach(node => addMarkerForNode(node));
+
+    // Render node list in sidebar
+    const nodeCountEl = document.getElementById('nodeCount');
+    const clearClientsBtn = document.getElementById('clearClientsBtn');
+
+    function renderNodeList() {
+      const clientNodes = NODES.filter(n => n.type !== 'source');
+
+      nodeListEl.innerHTML = NODES.map(n => {
+        const icon = n.type === 'source' ? '📡' : '•';
+        const deleteBtn = n.type !== 'source'
+          ? `<button class="delete-btn" data-id="${n.id}" title="Remove client">×</button>`
+          : '';
+        return `<div class="node-item">
+          <span class="node-name">${icon} ${n.name}</span>
+          ${deleteBtn}
+        </div>`;
+      }).join('');
+
+      // Update node count
+      nodeCountEl.textContent = NODES.length;
+
+      // Show/hide clear clients button
+      clearClientsBtn.style.display = clientNodes.length > 0 ? 'block' : 'none';
+
+      // Add delete event listeners
+      nodeListEl.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', () => deleteNode(btn.dataset.id));
+      });
+    }
+
+    // Populate node list in sidebar
+    const nodeListEl = document.getElementById('nodeList');
+    renderNodeList();
+
+    // Speed settings (in ms)
+    const SPEEDS = [800, 400, 150]; // Slow, Medium, Fast
+
+    // DOM elements
+    const runBtn = document.getElementById('runBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const speedSlider = document.getElementById('speedSlider');
+    const statusEl = document.getElementById('status');
+    const resultsEl = document.getElementById('results');
+    const edgeCountEl = document.getElementById('edgeCount');
+    const totalLengthEl = document.getElementById('totalLength');
+
+    // Get node by ID
+    function getNode(nodeId) {
+      return NODES.find(n => n.id === nodeId);
+    }
+
+    // Get midpoint of a route (for label placement)
+    function getRouteMidpoint(coordinates) {
+      const midIdx = Math.floor(coordinates.length / 2);
+      return coordinates[midIdx];
+    }
+
+    // Clear all drawn edges
+    function clearEdges() {
+      drawnEdges.forEach(edge => map.removeLayer(edge));
+      drawnEdges.length = 0;
+      edgeLabels.forEach(label => map.removeLayer(label));
+      edgeLabels.length = 0;
+    }
+
+    // Reset the visualization
+    function reset() {
+      clearEdges();
+      resultsEl.classList.remove('visible');
+      statusEl.classList.remove('visible', 'running', 'fetching');
+      runBtn.disabled = false;
+      resetBtn.disabled = false;
+    }
+
+    // Store edges with their route coordinates
+    let edgesWithRoutes = [];
+
+    // Animate a single step using road route
+    function animateStep(step, delay) {
+      return new Promise(resolve => {
+        setTimeout(() => {
+          // Find the edge with route coordinates
+          const edge = edgesWithRoutes.find(e =>
+            (e.from === step.from && e.to === step.to) ||
+            (e.from === step.to && e.to === step.from)
+          );
+
+          if (!edge || !edge.coordinates) {
+            resolve();
+            return;
+          }
+
+          const polyline = L.polyline(edge.coordinates, {
+            color: step.accepted ? '#22c55e' : '#ef4444',
+            weight: step.accepted ? 4 : 3,
+            opacity: step.accepted ? 1 : 0.8
+          }).addTo(map);
+
+          drawnEdges.push(polyline);
+
+          if (step.accepted) {
+            // Add distance label at route midpoint
+            const midpoint = getRouteMidpoint(edge.coordinates);
+            const label = L.tooltip({
+              permanent: true,
+              direction: 'center',
+              className: 'edge-label'
+            })
+            .setLatLng(midpoint)
+            .setContent(`${step.weight.toFixed(2)} km`)
+            .addTo(map);
+            edgeLabels.push(label);
+            resolve();
+          } else {
+            // Remove rejected edge after 600ms
+            setTimeout(() => {
+              map.removeLayer(polyline);
+              const idx = drawnEdges.indexOf(polyline);
+              if (idx > -1) drawnEdges.splice(idx, 1);
+              resolve();
+            }, 600);
+          }
+        }, delay);
+      });
+    }
+
+    // Run Kruskal's algorithm
+    async function runKruskal() {
+      if (NODES.length < 2) {
+        alert('Please add at least one client to connect to the network.');
+        return;
+      }
+
+      // Disable buttons
+      runBtn.disabled = true;
+      resetBtn.disabled = true;
+      addNodeBtn.disabled = true;
+      resultsEl.classList.remove('visible');
+      clearEdges();
+
+      // Show fetching status
+      statusEl.textContent = 'Fetching road routes...';
+      statusEl.className = 'status visible fetching';
+
+      try {
+        // Generate edges with real road routes
+        edgesWithRoutes = await generateEdgesWithRoutes(NODES, (completed, total) => {
+          statusEl.textContent = `Fetching routes... ${completed}/${total}`;
+        });
+
+        // Update status to running algorithm
+        statusEl.textContent = 'Running algorithm...';
+        statusEl.className = 'status visible running';
+
+        const speed = SPEEDS[parseInt(speedSlider.value)];
+
+        // Call backend for Kruskal's algorithm
+        const response = await fetch('/api/kruskal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nodes: NODES,
+            edges: edgesWithRoutes.map(e => ({
+              from: e.from,
+              to: e.to,
+              weight: e.weight
+            }))
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error('API request failed');
+        }
+
+        const result = await response.json();
+
+        // Animate each step
+        for (let i = 0; i < result.steps.length; i++) {
+          await animateStep(result.steps[i], i === 0 ? 0 : speed);
+        }
+
+        // Show results
+        statusEl.classList.remove('visible', 'running', 'fetching');
+        edgeCountEl.textContent = result.mstEdges.length;
+        totalLengthEl.textContent = result.totalWeight.toFixed(2);
+        resultsEl.classList.add('visible');
+
+        // Fit map bounds to MST edges
+        if (drawnEdges.length > 0) {
+          const group = L.featureGroup(drawnEdges);
+          map.fitBounds(group.getBounds().pad(0.1));
+        }
+
+      } catch (error) {
+        console.error('Error running Kruskal:', error);
+        statusEl.classList.remove('visible', 'running', 'fetching');
+        alert('Error running algorithm. Please try again.');
+      }
+
+      // Re-enable buttons
+      runBtn.disabled = false;
+      resetBtn.disabled = false;
+      addNodeBtn.disabled = false;
+    }
+
+    // Event listeners
+    runBtn.addEventListener('click', runKruskal);
+    resetBtn.addEventListener('click', reset);
+
+    // Add Node Mode
+    const addNodeBtn = document.getElementById('addNodeBtn');
+    const addModeHint = document.getElementById('addModeHint');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const nodeNameInput = document.getElementById('nodeNameInput');
+    const cancelNodeBtn = document.getElementById('cancelNodeBtn');
+    const confirmNodeBtn = document.getElementById('confirmNodeBtn');
+    const mapContainer = document.getElementById('map');
+
+    let addMode = false;
+    let pendingNodeCoords = null;
+
+    // Toggle add node mode
+    function toggleAddMode() {
+      addMode = !addMode;
+      addNodeBtn.classList.toggle('active', addMode);
+      addModeHint.classList.toggle('visible', addMode);
+      mapContainer.classList.toggle('add-mode', addMode);
+    }
+
+    addNodeBtn.addEventListener('click', toggleAddMode);
+
+    // Map click handler for adding nodes
+    map.on('click', (e) => {
+      if (!addMode) return;
+
+      pendingNodeCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
+      nodeNameInput.value = '';
+      modalOverlay.classList.add('visible');
+      nodeNameInput.focus();
+    });
+
+    // Cancel adding node
+    cancelNodeBtn.addEventListener('click', () => {
+      modalOverlay.classList.remove('visible');
+      pendingNodeCoords = null;
+    });
+
+    // Confirm adding node
+    function confirmAddNode() {
+      const name = nodeNameInput.value.trim();
+      if (!name) {
+        nodeNameInput.focus();
+        return;
+      }
+
+      nodeCounter++;
+      const newNode = {
+        id: `client_${nodeCounter}`,
+        name: name,
+        lat: pendingNodeCoords.lat,
+        lng: pendingNodeCoords.lng
+      };
+
+      NODES.push(newNode);
+      addMarkerForNode(newNode);
+      renderNodeList();
+
+      modalOverlay.classList.remove('visible');
+      pendingNodeCoords = null;
+
+      // Exit add mode after adding
+      toggleAddMode();
+    }
+
+    confirmNodeBtn.addEventListener('click', confirmAddNode);
+
+    // Enter key to confirm
+    nodeNameInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        confirmAddNode();
+      }
+    });
+
+    // Escape key to cancel
+    nodeNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        modalOverlay.classList.remove('visible');
+        pendingNodeCoords = null;
+      }
+    });
+
+    // Delete a client node
+    function deleteNode(nodeId) {
+      const idx = NODES.findIndex(n => n.id === nodeId);
+      if (idx === -1) return;
+
+      const node = NODES[idx];
+      if (node.type === 'source') return; // Can't delete the ISP hub
+
+      // Remove marker from map
+      if (markers[nodeId]) {
+        map.removeLayer(markers[nodeId]);
+        delete markers[nodeId];
+      }
+
+      // Clear cached routes for this node
+      clearRouteCacheForNode(nodeId);
+
+      // Remove from NODES array
+      NODES.splice(idx, 1);
+
+      // Re-render node list
+      renderNodeList();
+
+      // Clear edges if any were drawn
+      clearEdges();
+      resultsEl.classList.remove('visible');
+    }
+
+    // Clear all client nodes
+    function clearAllClients() {
+      const clientNodes = NODES.filter(n => n.type !== 'source');
+      clientNodes.forEach(node => {
+        // Remove marker from map
+        if (markers[node.id]) {
+          map.removeLayer(markers[node.id]);
+          delete markers[node.id];
+        }
+        // Clear cached routes
+        clearRouteCacheForNode(node.id);
+      });
+
+      // Remove all client nodes from array
+      for (let i = NODES.length - 1; i >= 0; i--) {
+        if (NODES[i].type !== 'source') {
+          NODES.splice(i, 1);
+        }
+      }
+
+      renderNodeList();
+      clearEdges();
+      resultsEl.classList.remove('visible');
+    }
+
+    clearClientsBtn.addEventListener('click', clearAllClients);
+  </script>
+</body>
+</html>

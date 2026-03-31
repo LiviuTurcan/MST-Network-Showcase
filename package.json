@@ -1,0 +1,13 @@
+{
+  "name": "mst-visualizer",
+  "version": "1.0.0",
+  "description": "Minimum Spanning Tree visualization using Kruskal's algorithm on an interactive map",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
