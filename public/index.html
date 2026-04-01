@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MST Visualizer - ISP Network Planning</title>
+  <title>MST Visualizer v2 - ISP Network Planning</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -453,7 +453,7 @@
 <body>
   <aside class="sidebar">
     <div>
-      <h1>ISP Network Planner</h1>
+      <h1>ISP Network Planner v2</h1>
       <p class="subtitle">Finding the minimum cable length to connect clients using real road routes via Kruskal's MST algorithm</p>
     </div>
 
@@ -477,7 +477,7 @@
         Drag any marker to reposition it
       </div>
       <div class="routing-info">
-        Routes follow real roads via OSRM
+        Routes follow real roads (one-way neutralized for cable planning)
       </div>
 
       <div class="speed-control">
@@ -571,7 +571,26 @@
       return [fromId, toId].sort().join('-');
     }
 
-    // Fetch route from OSRM (follows real roads)
+    // Fetch route from OSRM for a single direction using driving roads
+    async function fetchDirectionalRoute(fromNode, toNode) {
+      // OSRM expects lng,lat format
+      const url = `https://router.project-osrm.org/route/v1/driving/${fromNode.lng},${fromNode.lat};${toNode.lng},${toNode.lat}?overview=full&geometries=geojson`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.code !== 'Ok' || !data.routes || data.routes.length === 0) {
+        throw new Error(`OSRM returned no route (${data.code || 'unknown'})`);
+      }
+
+      const route = data.routes[0];
+      // Convert coordinates from [lng, lat] to [lat, lng] for Leaflet
+      return {
+        coordinates: route.geometry.coordinates.map(coord => [coord[1], coord[0]]),
+        distance: route.distance / 1000 // Convert meters to km
+      };
+    }
+
+    // Fetch route from OSRM (road-following and one-way neutralized for cable planning)
     async function fetchRoute(fromNode, toNode) {
       const key = getRouteKey(fromNode.id, toNode.id);
 
@@ -581,22 +600,15 @@
       }
 
       try {
-        // OSRM expects lng,lat format
-        const url = `https://router.project-osrm.org/route/v1/driving/${fromNode.lng},${fromNode.lat};${toNode.lng},${toNode.lat}?overview=full&geometries=geojson`;
+        // For undirected cable edges, evaluate both directions and pick the shorter.
+        const [forward, reverse] = await Promise.all([
+          fetchDirectionalRoute(fromNode, toNode),
+          fetchDirectionalRoute(toNode, fromNode)
+        ]);
 
-        const response = await fetch(url);
-        const data = await response.json();
-
-        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
-          const route = data.routes[0];
-          // Convert coordinates from [lng, lat] to [lat, lng] for Leaflet
-          const coordinates = route.geometry.coordinates.map(coord => [coord[1], coord[0]]);
-          const distance = route.distance / 1000; // Convert meters to km
-
-          const result = { coordinates, distance };
-          routeCache[key] = result;
-          return result;
-        }
+        const result = forward.distance <= reverse.distance ? forward : reverse;
+        routeCache[key] = result;
+        return result;
       } catch (error) {
         console.warn(`Failed to fetch route for ${key}:`, error);
       }

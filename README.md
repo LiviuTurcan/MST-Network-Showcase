@@ -40,6 +40,7 @@ The backend uses an optimized Union-Find (Disjoint Set) implementation with:
 
 Instead of straight-line distances, the app fetches real driving routes from OSRM:
 - Routes follow actual Chișinău streets
+- One-way directionality is neutralized for undirected cable planning by comparing both travel directions and using the shorter road length
 - Distance reflects true road length, not as-the-crow-flies
 - More realistic for cable/fiber laying scenarios
 
